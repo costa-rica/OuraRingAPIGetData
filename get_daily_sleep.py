@@ -3,6 +3,7 @@ import requests
 from collections import defaultdict
 from datetime import date, timedelta
 from dotenv import load_dotenv
+import csv
 load_dotenv()
 BASE = "https://api.ouraring.com/v2/usercollection"
 TOKEN = os.environ.get("OURA_PAT")
@@ -53,18 +54,29 @@ def get_sleep_hours_by_day(start_date, end_date):
     # seconds -> hours (round to 2 decimals)
     return {d: round(s / 3600.0, 2) for d, s in by_day_seconds.items()}
 
-def daterange(days_back=100):
+def daterange(days_back=30):
     end = date.today()
     start = end - timedelta(days=days_back)
     return start.isoformat(), end.isoformat()
 
 if __name__ == "__main__":
-    start, end = daterange(30)  # last 30 days
+    start, end = daterange(100)  # last 100 days
     scores = get_daily_sleep_scores(start, end)
     hours = get_sleep_hours_by_day(start, end)
 
     # Merge and print
     days = sorted(set(scores.keys()) | set(hours.keys()))
-    print("day,score,total_sleep_hours")
-    for d in days:
-        print(f"{d},{scores.get(d, '')},{hours.get(d, '')}")
+    # print("day,score,total_sleep_hours")
+    # for d in days:
+    #     print(f"{d},{scores.get(d, '')},{hours.get(d, '')}")
+
+    output_dir = os.environ.get("PATH_TO_OUTPUT_DIR")
+    if output_dir:
+        output_path = os.path.join(output_dir, "daily_sleep.csv")
+        with open(output_path, mode="w", newline="") as csvfile:
+            writer = csv.writer(csvfile)
+            writer.writerow(["day", "score", "total_sleep_hours"])
+            for d in days:
+                writer.writerow([d, scores.get(d, ""), hours.get(d, "")])
+        
+        print(f"Wrote {len(days)} rows to {output_path}")
